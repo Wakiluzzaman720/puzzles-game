@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Puzzle Game</title>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Hind Siliguri', sans-serif;
+      user-select: none;
+    }
+
+    body {
+      background-color: #f8fafc;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 15px;
+    }
+
+    .puzzle-wrapper {
+      width: 100%;
+      max-width: 580px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* ওপরের স্ট্যাটাস বার */
+    .top-bar {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+    }
+
+    .stat-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 15px;
+      font-weight: 600;
+      color: #1e293b;
+    }
+
+    .stat-pill svg {
+      width: 17px;
+      height: 17px;
+    }
+
+    /* 10x10 Puzzle Board */
+    .board-container {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: #1e293b;
+      border: 4px solid #1e293b;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
+    }
+
+    .puzzle-grid {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      grid-template-rows: repeat(10, 1fr);
+      width: 100%;
+      height: 100%;
+      gap: 1px;
+      background-color: rgba(255, 255, 255, 0.25);
+    }
+
+    .tile {
+      position: relative;
+      background-size: 1000% 1000%;
+      background-repeat: no-repeat;
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .tile:hover {
+      filter: brightness(1.08);
+      z-index: 2;
+    }
+
+    /* সিলেক্ট করা টুকরোর বর্ডার (Swap মোডের জন্য) */
+    .tile.selected {
+      outline: 3px solid #f59e0b;
+      outline-offset: -3px;
+      z-index: 5;
+      transform: scale(0.94);
+    }
+
+    /* স্লাইড করার জন্য খালি ঘর */
+    .tile.empty-slot {
+      background-image: none !important;
+      background-color: #0f172a;
+      box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.7);
+    }
+
+    /* প্রতিটি টুকরোর কোণায় বাংলা নম্বর */
+    .tile-number {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      background: rgba(15, 23, 42, 0.78);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 999px;
+      line-height: 1.3;
+      pointer-events: none;
+    }
+
+    .hide-numbers .tile-number {
+      display: none;
+    }
+
+    /* মূল ছবি দেখার ওভারলে */
+    .preview-overlay {
+      position: absolute;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      display: none;
+      z-index: 10;
+    }
+
+    .preview-overlay.active {
+      display: block;
+    }
+
+    /* নিচের ৩টি বাটন */
+    .bottom-controls {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 10px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.15s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-shuffle {
+      background-color: #f59e0b;
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(245, 158, 11, 0.25);
+    }
+    .btn-shuffle:hover { background-color: #d97706; }
+
+    .btn-preview {
+      background-color: #1e293b;
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(30, 41, 59, 0.2);
+    }
+    .btn-preview:hover { background-color: #0f172a; }
+
+    .btn-toggle-num {
+      background-color: #ffffff;
+      color: #1e293b;
+      border: 1px solid #cbd5e1;
+    }
+    .btn-toggle-num:hover { background-color: #f1f5f9; }
+
+    /* গেম জিতলে মেসেজ */
+    .win-banner {
+      display: none;
+      background: #10b981;
+      color: white;
+      text-align: center;
+      padding: 10px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 16px;
+    }
+
+    @media (max-width: 480px) {
+      .stat-pill { padding: 5px 10px; font-size: 13px; }
+      .btn { font-size: 13px; padding: 10px 6px; }
+      .tile-number { font-size: 9px; padding: 0px 4px; top: 2px; left: 2px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="puzzle-wrapper">
+    <!-- ওপরের স্ট্যাটাস বার -->
+    <div class="top-bar">
+      <div class="stat-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2">
+          <circle cx="12" cy="12" r="10"></circle>
+          <polyline points="12 6 12 12 16 14"></polyline>
+        </svg>
+        <span>সময়: <span id="timer">০০:০০</span></span>
+      </div>
+
+      <div class="stat-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2">
+          <path d="M5 9l-3 3 3 3M9 5l3-3 3 3M19 9l3 3-3 3M9 19l3 3 3-3M2 12h20M12 2v20"></path>
+        </svg>
+        <span>চাল: <span id="moves">০</span></span>
+      </div>
+
+      <div class="stat-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2">
+          <circle cx="12" cy="12" r="10"></circle>
+          <polyline points="9 12 11 14 15 10"></polyline>
+        </svg>
+        <span>মিলেছে: <span id="progress">০%</span></span>
+      </div>
+    </div>
+
+    <div id="winBanner" class="win-banner">অভিনন্দন! আপনি সম্পূর্ণ পাজেলটি মিলিয়ে ফেলেছেন!</div>
+
+    <!-- ১০x১০ পাজেল বোর্ড -->
+    <div class="board-container">
+      <div id="puzzleGrid" class="puzzle-grid"></div>
+      <div id="previewOverlay" class="preview-overlay"></div>
+    </div>
+
+    <!-- নিচের ৩টি বাটন -->
+    <div class="bottom-controls">
+      <button class="btn btn-shuffle" onclick="initGame(true)">
+        <span>🔀</span> এলোমেলো করুন
+      </button>
+
+      <button class="btn btn-preview" id="previewBtn">
+        <span>👁️</span> মূল ছবি দেখুন
+      </button>
+
+      <button class="btn btn-toggle-num" id="toggleNumBtn" onclick="toggleNumbers()">
+        <span>#</span> নম্বর লুকান
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // এখানে আপনার ইচ্ছামতো ছবির লিংক বা ফাইল পাথ যোগ করুন (যতগুলো খুশি যোগ করতে পারবেন)
+    // =========================================================================
+    const puzzleImages = [
+      'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRg9bJwHpF9ZV_2VMJttF55t0hkO05cRGAzrM-JDjVRUQ&s=10',
+      'https://img.magnific.com/premium-vector/cartoon-dinosaur-with-thumbs-up-sign-that-says-thumbs-up_1016520-54124.jpg?semt=ais_hybrid&w=740&q=80',
+      'https://img.magnific.com/free-vector/cute-cool-boy-dabbing-pose-cartoon-vector-icon-illustration-people-fashion-icon-concept-isolated_138676-5680.jpg',
+      'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSNfOMuWHBAAyuX226-okHrzzPnvDR3ax1ieJ4oNm5thTtAmtfUAL0uNqI&s=10',
+      'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSYjVCKDfDbkXqQUT3aRiuLPsSNwroKj_9MJSQv7AREtjOTg3FZUIth5tI&s=10',
+      'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRJ2NvQntPnc7h8F8NWmj4YCWyuPS-ka74vyJShxInm2Zys_4aC2RMomnQ&s=10',
+      'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSY_3CPAm7j2bsHJNDz3gIJCxQ4gCJABZwDGR0Ni3Bz2Ft8tK05Y58xCerF&s=10',
+      'https://plus.unsplash.com/premium_photo-1681426472026-60d4bf7b69a1?q=80&w=880&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D',
+      // নতুন ছবি যোগ করতে চাইলে ওপরে কমা (,) দিয়ে নিচে লিখুন, যেমন:
+      // ,'my-photo.jpg'
+    ];
+    // =========================================================================
+
+    const GRID_SIZE = 10;
+    const TOTAL_TILES = GRID_SIZE * GRID_SIZE; // ১০০ পিস
+    const EMPTY_TILE_ID = TOTAL_TILES - 1; // ১০০ নম্বর ঘরটি স্লাইড করার জন্য খালি থাকবে
+
+    let board = [];
+    let selectedIndex = null;
+    let moves = 0;
+    let seconds = 0;
+    let timerInterval = null;
+    let gameStarted = false;
+    let showNumbers = true;
+    let currentImageIndex = 0;
+
+    const gridEl = document.getElementById('puzzleGrid');
+    const previewOverlay = document.getElementById('previewOverlay');
+    const previewBtn = document.getElementById('previewBtn');
+    const winBanner = document.getElementById('winBanner');
+
+    // ইংরেজি সংখ্যাকে বাংলা সংখ্যায় রূপান্তর
+    function toBanglaNum(num) {
+      const bnDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+      return num.toString().replace(/\d/g, d => bnDigits[d]);
+    }
+
+    // গেম শুরু ও রিসেট
+    function initGame(changeImage = false) {
+      if (changeImage && puzzleImages.length > 1) {
+        currentImageIndex = (currentImageIndex + 1) % puzzleImages.length;
+      }
+
+      const currentImg = puzzleImages[currentImageIndex];
+      previewOverlay.style.backgroundImage = `url('${currentImg}')`;
+
+      board = Array.from({ length: TOTAL_TILES }, (_, i) => i);
+      shuffleBoard();
+
+      selectedIndex = null;
+      moves = 0;
+      seconds = 0;
+      gameStarted = false;
+      winBanner.style.display = 'none';
+      clearInterval(timerInterval);
+
+      updateStats();
+      renderBoard();
+    }
+
+    // বোর্ড এলোমেলো করা
+    function shuffleBoard() {
+      for (let i = board.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [board[i], board[j]] = [board[j], board[i]];
+      }
+      // যদি কাকতালীয়ভাবে মিলে যায়, আবার এলোমেলো করবে
+      if (isSolved()) shuffleBoard();
+    }
+
+    // বোর্ড রেন্ডার করা
+    function renderBoard() {
+      gridEl.innerHTML = '';
+      const currentImg = puzzleImages[currentImageIndex];
+
+      board.forEach((tileId, index) => {
+        const tile = document.createElement('div');
+        tile.className = 'tile';
+
+        if (tileId === EMPTY_TILE_ID) {
+          tile.classList.add('empty-slot');
+        } else {
+          const origRow = Math.floor(tileId / GRID_SIZE);
+          const origCol = tileId % GRID_SIZE;
+          const posX = (origCol / (GRID_SIZE - 1)) * 100;
+          const posY = (origRow / (GRID_SIZE - 1)) * 100;
+
+          tile.style.backgroundImage = `url('${currentImg}')`;
+          tile.style.backgroundPosition = `${posX}% ${posY}%`;
+        }
+
+        if (index === selectedIndex) {
+          tile.classList.add('selected');
+        }
+
+        const numBadge = document.createElement('span');
+        numBadge.className = 'tile-number';
+        numBadge.textContent = toBanglaNum(tileId + 1);
+        tile.appendChild(numBadge);
+
+        tile.onclick = () => handleTileClick(index);
+        gridEl.appendChild(tile);
+      });
+    }
+
+    // টুকরোতে ক্লিক করলে (Swap + Slide হাইব্রিড লজিক)
+    function handleTileClick(clickedIndex) {
+      if (isSolved()) return;
+
+      if (!gameStarted) {
+        gameStarted = true;
+        startTimer();
+      }
+
+      const emptyIndex = board.indexOf(EMPTY_TILE_ID);
+
+      // ১. যদি খালি ঘরের ঠিক পাশের টুকরোতে ক্লিক করা হয় -> সরাসরি Slide হবে
+      if (isAdjacent(clickedIndex, emptyIndex) && selectedIndex === null) {
+        swapTiles(clickedIndex, emptyIndex);
+        return;
+      }
+
+      // ২. অন্য যেকোনো টুকরোতে ক্লিক করলে -> Swap মোড কাজ করবে
+      if (selectedIndex === null) {
+        if (clickedIndex !== emptyIndex) {
+          selectedIndex = clickedIndex;
+          renderBoard();
+        }
+      } else if (selectedIndex === clickedIndex) {
+        selectedIndex = null;
+        renderBoard();
+      } else {
+        swapTiles(selectedIndex, clickedIndex);
+        selectedIndex = null;
+      }
+    }
+
+    // দুটি ঘর পাশাপাশি কি না তা যাচাই (Slide এর জন্য)
+    function isAdjacent(idx1, idx2) {
+      const r1 = Math.floor(idx1 / GRID_SIZE), c1 = idx1 % GRID_SIZE;
+      const r2 = Math.floor(idx2 / GRID_SIZE), c2 = idx2 % GRID_SIZE;
+      return Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1;
+    }
+
+    // দুটি টুকরোর জায়গা অদল-বদল
+    function swapTiles(idx1, idx2) {
+      [board[idx1], board[idx2]] = [board[idx2], board[idx1]];
+      moves++;
+      updateStats();
+      renderBoard();
+
+      if (isSolved()) {
+        clearInterval(timerInterval);
+        winBanner.style.display = 'block';
+        // জিতে গেলে খালি ঘরের ছবিও দেখিয়ে দেবে
+        const emptySlot = document.querySelector('.empty-slot');
+        if (emptySlot) {
+          emptySlot.classList.remove('empty-slot');
+          emptySlot.style.backgroundImage = `url('${puzzleImages[currentImageIndex]}')`;
+          emptySlot.style.backgroundPosition = `100% 100%`;
+        }
+      }
+    }
+
+    // সময় গণনা
+    function startTimer() {
+      timerInterval = setInterval(() => {
+        seconds++;
+        const mins = String(Math.floor(seconds / 60)).padStart(2, '0');
+        const secs = String(seconds % 60).padStart(2, '0');
+        document.getElementById('timer').textContent = `${toBanglaNum(mins)}:${toBanglaNum(secs)}`;
+      }, 1000);
+    }
+
+    // চাল এবং কত শতাংশ মিলেছে তা আপডেট
+    function updateStats() {
+      document.getElementById('moves').textContent = toBanglaNum(moves);
+      let correctCount = 0;
+      board.forEach((tileId, index) => {
+        if (tileId === index) correctCount++;
+      });
+      const percent = Math.floor((correctCount / TOTAL_TILES) * 100);
+      document.getElementById('progress').textContent = `${toBanglaNum(percent)}%`;
+    }
+
+    function isSolved() {
+      return board.every((tileId, index) => tileId === index);
+    }
+
+    // নম্বর দেখান / লুকান বাটন
+    function toggleNumbers() {
+      showNumbers = !showNumbers;
+      const btn = document.getElementById('toggleNumBtn');
+      if (showNumbers) {
+        gridEl.classList.remove('hide-numbers');
+        btn.innerHTML = '<span>#</span> নম্বর লুকান';
+      } else {
+        gridEl.classList.add('hide-numbers');
+        btn.innerHTML = '<span>#</span> নম্বর দেখান';
+      }
+    }
+
+    // মূল ছবি দেখুন বাটন (চেপে ধরলে বা ক্লিক করলে দেখাবে)
+    previewBtn.addEventListener('mousedown', () => previewOverlay.classList.add('active'));
+    previewBtn.addEventListener('mouseup', () => previewOverlay.classList.remove('active'));
+    previewBtn.addEventListener('mouseleave', () => previewOverlay.classList.remove('active'));
+    previewBtn.addEventListener('touchstart', (e) => { e.preventDefault(); previewOverlay.classList.add('active'); });
+    previewBtn.addEventListener('touchend', () => previewOverlay.classList.remove('active'));
+
+    // পেজ লোড হলে গেম চালু হবে
+    initGame(false);
+  </script>
+</body>
+</html>
